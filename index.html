@@ -95,6 +95,7 @@ section.shut>:not(h2){display:none!important}section.shut>h2{margin:0}.tog{curso
 .swatches{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.swatches button{min-height:0;aspect-ratio:1;border-radius:50%;padding:0;border:2px solid var(--line)}
 .wheel{width:min(240px,80vw);aspect-ratio:1;border-radius:50%;margin:auto;touch-action:none;background:radial-gradient(closest-side,#fff,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .preview{height:40px;border-radius:8px;border:1px solid var(--line)}
+.cover.gate{z-index:25;overflow:auto;grid-template-columns:min(320px,100%);place-content:safe center}
 </style></head><body><main>
 <h1>Money Ledger</h1>
 <div class="two" style="margin-top:10px"><input type="month" id="month" aria-label="Month"><select id="cur" aria-label="Currency"><option>$</option><option>₹</option><option>€</option><option>£</option><option>Rs </option><option>৳</option><option>₦</option></select></div>
@@ -134,7 +135,8 @@ section.shut>:not(h2){display:none!important}section.shut>h2{margin:0}.tog{curso
 <label>Font<select id="t_f"><option value="system-ui,sans-serif">Modern</option><option value="Georgia,serif">Classic</option><option value="ui-monospace,monospace">Typewriter</option></select></label>
 <label>Text size<select id="t_s"><option value="16px">Normal</option><option value="14px">Small</option><option value="18px">Large</option></select></label>
 </div><p><button id="t_x">Reset theme</button></p></section>
-<section><h2>Backup and export</h2><div class="two"><button id="bk">Show backup</button><button id="csv">Show CSV</button></div><p><textarea id="box" rows="4" placeholder="Copy from here, or paste a backup to restore" aria-label="Backup text"></textarea></p><p><input id="bpw" type="password" placeholder="Backup password (8+ characters)" aria-label="Backup password"></p><div class="two"><button id="enc">Encrypted backup</button><button id="dec">Decrypt pasted</button></div><p><button id="res">Restore backup</button></p><p><button id="merge" class="main">Add pasted entries (keeps records)</button></p><small>Data is saved in this browser only. Keep a backup.</small></section>
+<section><h2>Backup and export</h2><div class="two"><button id="bk">Show backup</button><button id="csv">Show CSV</button></div><p><textarea id="box" rows="4" placeholder="Copy from here, or paste a backup to restore" aria-label="Backup text"></textarea></p><p><input id="bpw" type="password" placeholder="Backup password (8+ characters)" aria-label="Backup password"></p><div class="two"><button id="enc">Encrypted backup</button><button id="dec">Decrypt pasted</button></div><p><button id="res">Restore backup</button></p><p><button id="merge" class="main">Add pasted entries (keeps records)</button></p><small>Receipt photos stay on this device. Keep a backup.</small></section>
+<section><h2>Account</h2><p id="who">Sign-in works on your github.io website.</p><p><small id="sync" role="status"></small></p><p><button id="bring" hidden>Add entries saved on this device</button></p><button id="signout">Sign out</button></section>
 </main><nav></nav><script>
 function buildReport(o){
 const S={exec:{band:'#13294b',on:'#fff',ac:'#d6a63a',head:'#13294b',soft:'#f2f4f8',pal:['#13294b','#d6a63a','#3f7cac','#8c5e99','#4f8a6e','#b55d4c','#8a94a6']},
@@ -208,7 +210,7 @@ obj(id,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</
 const xref=len,total=3+pages.length*3;push(`xref\n0 ${total}\n0000000000 65535 f \n`);for(let n=1;n<total;n++)push(String(offs[n]).padStart(10,'0')+' 00000 n \n');push(`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
 return new Blob(parts,{type:'application/pdf'})}
 </script><script>
-const $=id=>document.getElementById(id),KEY='ledger';
+const $=id=>document.getElementById(id),KEY=(()=>{try{const u=localStorage.getItem('uid');return u&&location.hostname.endsWith('github.io')?'ledger:'+u:'ledger'}catch(e){return 'ledger'}})();
 let d={tx:[],bud:{},cur:'$'},edit=null,armed=null,pic='';
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.tx)d=s}catch(e){}
 d.goals=d.goals||[];d.debts=d.debts||[];d.bills=d.bills||[];d.moves=d.moves||[];d.rec=d.rec||[];d.cats=d.cats||{};
@@ -216,7 +218,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=n=>(n<0?'-':'')+d.cur+Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2});
 const iso=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const total=(a,t)=>a.filter(x=>x.type===t).reduce((s,x)=>s+x.amt,0);
-function store(){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){$('msg').textContent='Could not save here. Copy a backup.'}render()}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){$('msg').textContent='Could not save here. Copy a backup.'}render();window.cloudPush?.()}
 function more(){
 const m=$('month').value,mt=d.tx.filter(x=>x.date.startsWith(m)),i=total(mt,'in'),o=total(mt,'out'),by={};
 mt.filter(x=>x.type==='out').forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
@@ -254,7 +256,7 @@ $('ins').innerHTML=(big?`Top category: ${esc(top[0])}<br>Biggest expense: ${mone
 let last=0;try{last=+localStorage.getItem('backedUp')}catch(e){}
 $('nudge').textContent=d.tx.length&&Date.now()-last>7*864e5?'Backup due: go to Settings and tap Show backup.':'';
 }
-function due(){const t=iso(new Date());d.rec.forEach((r,n)=>{while(r.next<=t.slice(0,7)){const [y,m]=r.next.split('-').map(Number),date=iso(new Date(y,m-1,Math.min(r.day,new Date(y,m,0).getDate())));if(date>t)break;d.tx.push({type:'in',amt:+r.amt,date,cat:'Salary',note:r.name,acc:r.acc,id:Date.now()+'-r'+n+r.next});r.next=iso(new Date(y,m,1)).slice(0,7)}})}
+function due(){const t=iso(new Date());d.rec.forEach((r,n)=>{while(r.next<=t.slice(0,7)){const [y,m]=r.next.split('-').map(Number),date=iso(new Date(y,m-1,Math.min(r.day,new Date(y,m,0).getDate())));if(date>t)break;d.tx.push({type:'in',amt:+r.amt,date,cat:'Salary',note:r.name,acc:r.acc,id:'rec-'+r.name+'-'+r.amt+'-'+r.next});r.next=iso(new Date(y,m,1)).slice(0,7)}})}
 function plus(){
 six();
 $('accs').innerHTML=[['cash','Cash'],['bank','Bank'],['wallet','Mobile wallet']].map(([k,n])=>{const a=d.tx.filter(x=>(x.acc||'cash')===k),v=total(a,'in')-total(a,'out')+d.moves.reduce((s,m)=>s+(m.to===k?m.amt:0)-(m.from===k?m.amt:0),0);return `<div class="row"><span>${n}</span><b>${money(v)}</b></div>`}).join('');
@@ -323,7 +325,7 @@ for(const k of ['d','m','b','r','f','s'])$('t_'+k).onchange=e=>{th[k]=e.target.v
 $('t_c').oninput=$('t_p').onchange=e=>{if(e.target.value){th.c=e.target.value;keep()}};
 $('t_x').onclick=()=>{th={...BASE};keep()};
 paint();
-const TABS=['Home','Entries','Budget','Reports','Goals','Settings'],PAGE=[0,0,2,3,1,3,4,4,3,3,0,0,1,5,0,5,3,4,5,5,5],nav=document.querySelector('nav');
+const TABS=['Home','Entries','Budget','Reports','Goals','Settings'],PAGE=[0,0,2,3,1,3,4,4,3,3,0,0,1,5,0,5,3,4,5,5,5,5],nav=document.querySelector('nav');
 function show(t){document.querySelectorAll('main section').forEach((s,n)=>s.hidden=PAGE[n]!==t);[...nav.children].forEach((b,n)=>n===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)}
 document.querySelectorAll('main section').forEach((s,n)=>{const h=s.querySelector('h2');if(PAGE[n]!==5||h.textContent==='Categories')return;s.classList.add('shut');h.classList.add('tog');h.tabIndex=0;h.onclick=()=>s.classList.toggle('shut');h.onkeydown=ev=>{if(ev.key==='Enter')h.click()}});
 TABS.forEach((name,n)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(n);nav.append(b)});show(0);
@@ -348,7 +350,7 @@ const row=n=>`<button style="display:block;width:100%;text-align:left;margin-bot
 q.oninput=draw;draw();v.querySelector('button').onclick=()=>v.remove();box.onclick=ev=>{const b=ev.target.closest('[data-n]');if(!b)return;$('cat').value=b.dataset.n;label();v.remove()}};$('type').onchange=()=>fill($('type').value);
 $('split').onclick=()=>{const what=$('sname').value.trim()||'Shared bill',amt=+$('samt').value,who=$('swho').value.split(',').map(s=>s.trim()).filter(Boolean);if(!(amt>0)||!who.length){$('smsg').textContent='Enter the total and at least one friend.';return}const share=Math.round(amt/(who.length+1)*100)/100;who.forEach(n=>d.debts.push({name:n+' ('+what+')',amt:share,done:0,type:'Owes me'}));d.tx.push({type:'out',amt,date:iso(new Date()),cat:'Shared',note:what,id:Date.now()+'-s'});$('sname').value=$('samt').value=$('swho').value='';$('smsg').textContent='Each friend owes '+money(share)+'.';store()};
 $('bk').addEventListener('click',()=>{try{localStorage.setItem('backedUp',Date.now())}catch(e){}$('nudge').textContent=''});
-due();try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}
+if(KEY==='ledger'){due();try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 const b64=u=>{let s='';for(const c of new Uint8Array(u))s+=String.fromCharCode(c);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const derive=async(pw,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 $('enc').onclick=async()=>{const pw=$('bpw').value;if(pw.length<8){$('box').value='Type a password of 8 or more characters.';return}try{const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await derive(pw,salt),new TextEncoder().encode(JSON.stringify(d)));$('box').value=JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)});$('box').select();$('bpw').value='';try{localStorage.setItem('backedUp',Date.now())}catch(e){}$('nudge').textContent=''}catch(e){$('box').value='Could not encrypt on this browser.'}};
@@ -391,4 +393,66 @@ $('pdel').onclick=()=>{try{localStorage.removeItem('pin')}catch(e){}$('pmsg').te
 if(getPin()){const v=cover('<b style="text-align:center">Enter PIN</b><div id="dots" style="text-align:center;font-size:2rem;min-height:3rem"></div><div id="pad" style="display:grid;grid-template-columns:repeat(3,72px);gap:10px"></div><small role="status" style="text-align:center"></small>'),main=document.querySelector('main'),nv=document.querySelector('nav');main.inert=nv.inert=true;
 let typed='';for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){const b=document.createElement('button');b.textContent=k;b.style.minHeight='60px';if(!k)b.style.visibility='hidden';v.querySelector('#pad').append(b);b.onclick=()=>{const pin=getPin(),msg=v.querySelector('small');typed=k==='⌫'?typed.slice(0,-1):typed+k;msg.textContent='';if(typed===pin){v.remove();main.inert=nv.inert=false;return}if(typed.length>=pin.length){typed='';msg.textContent='Wrong PIN. Try again.'}v.querySelector('#dots').textContent='●'.repeat(typed.length)}}}
 $('date').value=iso(new Date());$('month').value=$('date').value.slice(0,7);render();
+
+(function(){
+if(!location.hostname.endsWith('github.io'))return;
+const CFG={apiKey:"AIzaSyCifpqaQZXMlfe-0ewge_JasL6vnYbBtpU",authDomain:"het-surani.firebaseapp.com",projectId:"het-surani",storageBucket:"het-surani.firebasestorage.app",messagingSenderId:"925206055562",appId:"1:925206055562:web:13314dba910205b6387b73"};
+const DOMAIN='@users.moneyledger.app',main=document.querySelector('main'),nv=document.querySelector('nav');
+let gate=cover('<p>Loading…</p>');gate.classList.add('gate');main.inert=nv.inert=true;
+const open=()=>{gate.remove();main.inert=nv.inert=!!document.querySelector('.cover:not(.gate)')};
+const show=html=>{gate.innerHTML=html;main.inert=nv.inert=true;if(!gate.isConnected)document.body.append(gate)};
+const load=n=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/12.19.0/firebase-${n}-compat.js`;s.onload=ok;s.onerror=no;document.head.append(s)});
+const setUid=v=>{try{v?localStorage.setItem('uid',v):localStorage.removeItem('uid')}catch(e){}};
+load('app').then(()=>Promise.all([load('auth'),load('firestore')])).then(start).catch(()=>{show('<p>Could not connect. Check your internet.</p><button class="main">Try again</button>');gate.querySelector('button').onclick=()=>location.reload()});
+function start(){
+firebase.initializeApp(CFG);const auth=firebase.auth(),db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const why=e=>({'auth/email-already-in-use':'That username is taken.','auth/invalid-credential':'Wrong username or password.','auth/wrong-password':'Wrong username or password.','auth/user-not-found':'Wrong username or password.','auth/weak-password':'Password needs 6 or more characters.','auth/popup-blocked':'Allow pop-ups, then try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn on this sign-in method in Firebase.','auth/network-request-failed':'No internet connection.','auth/too-many-requests':'Too many tries. Wait and try again.'}[e.code]||'Sign-in failed ('+(e.code||'error')+').');
+let busy=false;
+function form(up){
+show(`<h2 style="text-align:center">Money Ledger</h2><div class="two"><button data-tab="up" class="${up?'main':''}">Sign up</button><button data-tab="in" class="${up?'':'main'}">Sign in</button></div><input id="au" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"><input id="ap" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password" aria-label="Password">${up?'<input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">':''}<button class="main" data-go>${up?'Create account':'Sign in'}</button><div style="text-align:center">OR</div><button data-g>${up?'Sign up':'Sign in'} with Google</button><small id="ae" role="status">${up?'A forgotten password cannot be reset for username accounts.':''}</small>`);
+const q=s=>gate.querySelector(s),say=t=>q('#ae').textContent=t;
+q('[data-tab=up]').onclick=()=>form(true);q('[data-tab=in]').onclick=()=>form(false);
+q('[data-go]').onclick=()=>{const name=q('#au').value.trim().toLowerCase(),pw=q('#ap').value;
+if(!/^[a-z0-9_]{3,20}$/.test(name))return say('Username: 3 to 20 letters, numbers or _ (no spaces).');
+if(pw.length<6)return say('Password needs 6 or more characters.');
+if(up&&pw!==q('#ap2').value)return say('Passwords do not match.');
+say('Please wait…');(up?auth.createUserWithEmailAndPassword(name+DOMAIN,pw):auth.signInWithEmailAndPassword(name+DOMAIN,pw)).catch(e=>say(why(e)))};
+q('[data-g]').onclick=()=>{const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(g).catch(e=>say(why(e)))};
+gate.querySelectorAll('input').forEach(i=>i.onkeydown=ev=>{if(ev.key==='Enter')q('[data-go]').click()})}
+auth.onAuthStateChanged(user=>{
+let was=null;try{was=localStorage.getItem('uid')}catch(e){}
+if(!user){if(was){setUid(null);location.reload()}else form(true);return}
+if(was!==user.uid){setUid(user.uid);location.reload();return}
+if(!busy){busy=true;sync(user)}});
+function sync(user){
+const root=db.collection('users').doc(user.uid),col=root.collection('tx'),meta=root.collection('data').doc('meta');
+const stable=o=>JSON.stringify(o,Object.keys(o).sort()),clean=x=>{const c=JSON.parse(JSON.stringify(x));delete c.pic;return c},rest=()=>{const{tx,...m}=d;return JSON.stringify(m)};
+let known=new Map(),lastMeta='',gotTx=false,gotMeta=false,ready=false;
+const state=t=>$('sync').textContent=t;
+const fail=e=>{state('Sync problem: '+(e.code||e.message));if(!ready){show('<p>Could not load your data ('+(e.code||'error')+'). Check the database rules in Firebase.</p><button>Sign out</button>');gate.querySelector('button').onclick=()=>auth.signOut()}};
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+window.cloudPush=()=>{if(!ready)return;const now=new Set();
+d.tx.forEach(x=>{const id=encodeURIComponent(x.id),c=clean(x),s=stable(c);now.add(id);if(known.get(id)!==s){known.set(id,s);col.doc(id).set(c).catch(fail)}});
+[...known.keys()].forEach(id=>{if(!now.has(id)){known.delete(id);col.doc(id).delete().catch(fail)}});
+const m=rest();if(m!==lastMeta){lastMeta=m;meta.set({json:m}).catch(fail)}};
+const begin=()=>{if(ready||!gotTx||!gotMeta)return;ready=true;due();local();render();cloudPush();open()};
+col.onSnapshot({includeMetadataChanges:true},snap=>{if(snap.empty&&snap.metadata.fromCache&&!gotTx){if(!navigator.onLine)show('<p>Connect to the internet to load your data.</p>');return}
+const pics=Object.fromEntries(d.tx.filter(x=>x.pic).map(x=>[x.id,x.pic]));known=new Map();
+d.tx=snap.docs.map(s=>{const x=s.data();known.set(s.id,stable(x));return pics[x.id]?{...x,pic:pics[x.id]}:x});
+gotTx=true;local();if(ready)render();begin();state(snap.metadata.hasPendingWrites?'Waiting to sync…':snap.metadata.fromCache?'Offline copy':'Synced')},fail);
+meta.onSnapshot({includeMetadataChanges:true},s=>{if(!s.exists&&s.metadata.fromCache&&!gotMeta)return;
+if(s.exists){const j=s.data().json;if(j!==lastMeta){lastMeta=j;d={...JSON.parse(j),tx:d.tx};local();if(ready)render()}}
+gotMeta=true;begin()},fail);
+const name=user.email&&user.email.endsWith(DOMAIN)?user.email.replace(DOMAIN,''):user.email;
+$('who').textContent='Signed in as '+name;
+$('signout').onclick=()=>auth.signOut();
+let guest=null;try{guest=JSON.parse(localStorage.getItem('ledger'))}catch(e){}
+$('bring').hidden=!(guest&&guest.tx&&guest.tx.length);
+$('bring').onclick=()=>{const b=$('bring');if(b.textContent!=='Confirm: add to this account'){b.textContent='Confirm: add to this account';return}
+const have=new Set(d.tx.map(x=>x.id));d.tx.push(...guest.tx.filter(x=>!have.has(x.id)));
+for(const k of ['goals','debts','bills','moves','rec'])if(!(d[k]||[]).length&&guest[k])d[k]=guest[k];
+d.bud={...guest.bud,...d.bud};d.cats={...guest.cats,...d.cats};if(guest.lists){ensure();for(const t of ['out','in'])d.lists[t]=[...new Set([...d.lists[t],...guest.lists[t]])]}
+if(guest.cur)d.cur=guest.cur;store();b.textContent='Added '+guest.tx.length+' entries';b.disabled=true}}}
+})();
 </script></body></html>
