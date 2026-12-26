@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Money Ledger</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#5236d6"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ledger">
 <meta name="claude:search" content="An income and expense tracker. Record transactions, set monthly budgets per category, search entries, view charts and copy backups. An indigo and violet budget and money manager with bottom tabs.">
 <style>
 :root{--bg:#f1effc;--card:#fff;--ink:#201a46;--mute:#625d85;--line:#d9d4f3;--in:#047a6c;--out:#c02660;--btn:#5236d6;--btnink:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -63,7 +65,7 @@ main{padding:10px 10px 80px!important}h1{font-size:1.3rem}h2{font-size:1rem;marg
 section{padding:12px;margin-top:10px}p{margin:8px 0}
 main section:first-of-type{padding:16px}main section:first-of-type .big{font-size:2.2rem;margin:0 0 6px}
 input,select,textarea{min-height:40px;padding:7px 10px}button,button.main{min-height:40px;padding:6px 8px}.row{padding:8px 0}
-nav{grid-template-columns:repeat(6,1fr);gap:2px;padding:4px;width:calc(100% - 12px);max-width:540px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-family:system-ui,sans-serif}
+nav{grid-template-columns:repeat(7,1fr);gap:2px;padding:4px;width:calc(100% - 12px);max-width:540px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-family:system-ui,sans-serif}
 nav button{font-size:clamp(10px,2.8vw,13px);padding:4px 0;min-width:0;min-height:40px}
 .cover{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-content:center;gap:10px;padding:20px}.cover img{max-width:100%;max-height:75vh}
 .rp{background:#fff;color:#17202e;padding:10px;font:13px/1.45 system-ui,sans-serif}
@@ -136,7 +138,8 @@ section.shut>:not(h2){display:none!important}section.shut>h2{margin:0}.tog{curso
 <label>Text size<select id="t_s"><option value="16px">Normal</option><option value="14px">Small</option><option value="18px">Large</option></select></label>
 </div><p><button id="t_x">Reset theme</button></p></section>
 <section><h2>Backup and export</h2><div class="two"><button id="bk">Show backup</button><button id="csv">Show CSV</button></div><p><textarea id="box" rows="4" placeholder="Copy from here, or paste a backup to restore" aria-label="Backup text"></textarea></p><p><input id="bpw" type="password" placeholder="Backup password (8+ characters)" aria-label="Backup password"></p><div class="two"><button id="enc">Encrypted backup</button><button id="dec">Decrypt pasted</button></div><p><button id="res">Restore backup</button></p><p><button id="merge" class="main">Add pasted entries (keeps records)</button></p><small>Receipt photos stay on this device. Keep a backup.</small></section>
-<section><h2>Account</h2><p id="who">Sign-in works on your github.io website.</p><p><small id="sync" role="status"></small></p><p><button id="bring" hidden>Add entries saved on this device</button></p><button id="signout">Sign out</button></section>
+<section><h2>Account</h2><p id="who">Sign-in works on your github.io website.</p><p><small id="sync" role="status"></small></p><p><button id="bring" hidden>Add entries saved on this device</button></p><button id="signout">Sign out</button><p><button id="delacc">Delete my account</button></p></section>
+<section><h2>Recent entries</h2><div id="recent"></div><p><button id="seeall">See all entries</button></p></section>
 </main><nav></nav><script>
 function buildReport(o){
 const S={exec:{band:'#13294b',on:'#fff',ac:'#d6a63a',head:'#13294b',soft:'#f2f4f8',pal:['#13294b','#d6a63a','#3f7cac','#8c5e99','#4f8a6e','#b55d4c','#8a94a6']},
@@ -246,6 +249,7 @@ function period(){const k=$('rall').value,t=new Date(),y=t.getFullYear(),m=t.get
 let r={today:[I(y,m,D),I(y,m,D),I(y,m,D-1),I(y,m,D-1)],week:[I(y,m,w),I(y,m,w+6),I(y,m,w-7),I(y,m,w-1)],month:[I(y,m,1),I(y,m+1,0),I(y,m-1,1),I(y,m,0)],quarter:[I(y,q,1),I(y,q+3,0),I(y,q-3,1),I(y,q,0)],m6:[I(y,m-5,1),I(y,m+1,0),I(y,m-11,1),I(y,m-5,0)],m12:[I(y,m-11,1),I(y,m+1,0),I(y,m-23,1),I(y,m-11,0)],cal:[I(y,0,1),I(y,11,31),I(y-1,0,1),I(y-1,11,31)],fin:[I(fy,3,1),I(fy+1,2,31),I(fy-1,3,1),I(fy,2,31)],all:['0000','9999']}[k];
 if(!r)r=[$('rf').value||'0000',$('rt').value||'9999'];return{k,from:r[0],to:r[1],pf:r[2],pt:r[3]}}
 function six(){
+$('recent').innerHTML=[...d.tx].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(x=>`<div class="row"><div>${dot(x.cat)}${esc(x.cat)}<br><small>${esc(x.date)} ${esc(x.note)}</small></div><span class="${x.type}">${x.type==='in'?'+':'-'}${money(x.amt)}</span></div>`).join('')||'<p><small>Your latest entries will appear here.</small></p>';
 ensure();$('cats').innerHTML=[...new Set([...d.lists.out,...d.lists.in])].map(n=>`<option value="${esc(n)}">`).join('');fill($('type').value,edit?$('cat').value:'');
 $('recs').innerHTML=d.rec.map((r,n)=>`<div class="row"><span>${esc(r.name)} ${money(+r.amt)}, day ${+r.day}</span><button data-n="${n}">Remove</button></div>`).join('');
 const ct=$('ctype').value,find=$('csearch').value.toLowerCase();$('copen').textContent='Manage categories ('+(d.lists.out.length+d.lists.in.length)+')';document.querySelectorAll('[data-t]').forEach(b=>b.className=b.dataset.t===ct?'main':'');
@@ -325,10 +329,12 @@ for(const k of ['d','m','b','r','f','s'])$('t_'+k).onchange=e=>{th[k]=e.target.v
 $('t_c').oninput=$('t_p').onchange=e=>{if(e.target.value){th.c=e.target.value;keep()}};
 $('t_x').onclick=()=>{th={...BASE};keep()};
 paint();
-const TABS=['Home','Entries','Budget','Reports','Goals','Settings'],PAGE=[0,0,2,3,1,3,4,4,3,3,0,0,1,5,0,5,3,4,5,5,5,5],nav=document.querySelector('nav');
-function show(t){document.querySelectorAll('main section').forEach((s,n)=>s.hidden=PAGE[n]!==t);[...nav.children].forEach((b,n)=>n===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)}
+const TABS=['Home','Entries','Budget','Reports','Goals','Settings','Money'],PAGE=[0,0,2,3,1,3,4,4,3,3,6,6,1,5,6,5,3,4,5,5,5,5,0],nav=document.querySelector('nav');
+function show(t){document.querySelectorAll('main section').forEach((s,n)=>s.hidden=PAGE[n]!==t);[...nav.children].forEach(b=>+b.dataset.n===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)}
 document.querySelectorAll('main section').forEach((s,n)=>{const h=s.querySelector('h2');if(PAGE[n]!==5||h.textContent==='Categories')return;s.classList.add('shut');h.classList.add('tog');h.tabIndex=0;h.onclick=()=>s.classList.toggle('shut');h.onkeydown=ev=>{if(ev.key==='Enter')h.click()}});
-TABS.forEach((name,n)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(n);nav.append(b)});show(0);
+TABS.forEach((name,n)=>{const b=document.createElement('button');b.textContent=name;b.dataset.n=n;b.onclick=()=>show(n);nav.append(b)});nav.insertBefore(nav.lastChild,nav.children[2]);
+$('seeall').onclick=()=>show(1);
+show(0);
 $('addb').onclick=()=>{const name=$('bname').value.trim(),amt=+$('bval').value,day=+$('bday').value;if(!name||!(amt>0)||!(day>=1&&day<=31))return;d.bills.push({name,amt,day});$('bname').value=$('bval').value=$('bday').value='';store()};
 $('bills').onclick=ev=>{const b=ev.target,{n,x}=b.dataset;if(n===undefined)return;
 if(x){if(b.textContent!=='Confirm'){b.textContent='Confirm';return}d.bills.splice(+n,1)}else{const bill=d.bills[+n],today=iso(new Date());bill.paid=today.slice(0,7);d.tx.push({type:'out',amt:+bill.amt,date:today,cat:'Bills',note:bill.name,id:Date.now()+'-b'})}store()};
@@ -397,6 +403,8 @@ $('date').value=iso(new Date());$('month').value=$('date').value.slice(0,7);rend
 (function(){
 if(!location.hostname.endsWith('github.io'))return;
 const CFG={apiKey:"AIzaSyCifpqaQZXMlfe-0ewge_JasL6vnYbBtpU",authDomain:"het-surani.firebaseapp.com",projectId:"het-surani",storageBucket:"het-surani.firebasestorage.app",messagingSenderId:"925206055562",appId:"1:925206055562:web:13314dba910205b6387b73"};
+const NOTICE='my synced records (entries, notes, budgets, goals, debts and names I type) are stored online, and the owner of this app can view them. Passwords are not visible to the owner, receipt photos stay on my device, and I can delete my account at any time.';
+const agreed=()=>{try{localStorage.setItem('agreed','1')}catch(e){}};
 const DOMAIN='@users.moneyledger.app',main=document.querySelector('main'),nv=document.querySelector('nav');
 let gate=cover('<p>Loading…</p>');gate.classList.add('gate');main.inert=nv.inert=true;
 const open=()=>{gate.remove();main.inert=nv.inert=!!document.querySelector('.cover:not(.gate)')};
@@ -408,42 +416,72 @@ function start(){
 firebase.initializeApp(CFG);const auth=firebase.auth(),db=firebase.firestore();
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const why=e=>({'auth/email-already-in-use':'That username is taken.','auth/invalid-credential':'Wrong username or password.','auth/wrong-password':'Wrong username or password.','auth/user-not-found':'Wrong username or password.','auth/weak-password':'Password needs 6 or more characters.','auth/popup-blocked':'Allow pop-ups, then try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn on this sign-in method in Firebase.','auth/network-request-failed':'No internet connection.','auth/too-many-requests':'Too many tries. Wait and try again.'}[e.code]||'Sign-in failed ('+(e.code||'error')+').');
-let busy=false;
+let busy=false,deleting=false;
 function form(up){
-show(`<h2 style="text-align:center">Money Ledger</h2><div class="two"><button data-tab="up" class="${up?'main':''}">Sign up</button><button data-tab="in" class="${up?'':'main'}">Sign in</button></div><input id="au" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"><input id="ap" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password" aria-label="Password">${up?'<input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">':''}<button class="main" data-go>${up?'Create account':'Sign in'}</button><div style="text-align:center">OR</div><button data-g>${up?'Sign up':'Sign in'} with Google</button><small id="ae" role="status">${up?'A forgotten password cannot be reset for username accounts.':''}</small>`);
+show(`<h2 style="text-align:center">Money Ledger</h2><div class="two"><button data-tab="up" class="${up?'main':''}">Sign up</button><button data-tab="in" class="${up?'':'main'}">Sign in</button></div><input id="au" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"><input id="ap" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password" aria-label="Password">${up?'<input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">':''}${up?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:.85rem"><input id="agree" type="checkbox" style="width:22px;min-height:22px;flex:none"><span>I agree: '+NOTICE+'</span></label>':''}<button class="main" data-go>${up?'Create account':'Sign in'}</button><div style="text-align:center">OR</div><button data-g>${up?'Sign up':'Sign in'} with Google</button><small id="ae" role="status">${up?'A forgotten password cannot be reset for username accounts.':''}</small>`);
 const q=s=>gate.querySelector(s),say=t=>q('#ae').textContent=t;
 q('[data-tab=up]').onclick=()=>form(true);q('[data-tab=in]').onclick=()=>form(false);
 q('[data-go]').onclick=()=>{const name=q('#au').value.trim().toLowerCase(),pw=q('#ap').value;
 if(!/^[a-z0-9_]{3,20}$/.test(name))return say('Username: 3 to 20 letters, numbers or _ (no spaces).');
 if(pw.length<6)return say('Password needs 6 or more characters.');
 if(up&&pw!==q('#ap2').value)return say('Passwords do not match.');
+if(up&&!q('#agree').checked)return say('Tick “I agree” to create an account.');if(up)agreed();
 say('Please wait…');(up?auth.createUserWithEmailAndPassword(name+DOMAIN,pw):auth.signInWithEmailAndPassword(name+DOMAIN,pw)).catch(e=>say(why(e)))};
-q('[data-g]').onclick=()=>{const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(g).catch(e=>say(why(e)))};
+q('[data-g]').onclick=()=>{if(up){if(!q('#agree').checked)return say('Tick “I agree” first.');agreed()}const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(g).catch(e=>say(why(e)))};
 gate.querySelectorAll('input').forEach(i=>i.onkeydown=ev=>{if(ev.key==='Enter')q('[data-go]').click()})}
 auth.onAuthStateChanged(user=>{
 let was=null;try{was=localStorage.getItem('uid')}catch(e){}
-if(!user){if(was){setUid(null);location.reload()}else form(true);return}
+if(deleting)return;
+if(!user){try{localStorage.removeItem('agreed')}catch(e){}if(was){setUid(null);location.reload()}else form(true);return}
 if(was!==user.uid){setUid(user.uid);location.reload();return}
 if(!busy){busy=true;sync(user)}});
 function sync(user){
 const root=db.collection('users').doc(user.uid),col=root.collection('tx'),meta=root.collection('data').doc('meta');
-const stable=o=>JSON.stringify(o,Object.keys(o).sort()),clean=x=>{const c=JSON.parse(JSON.stringify(x));delete c.pic;return c},rest=()=>{const{tx,...m}=d;return JSON.stringify(m)};
-let known=new Map(),lastMeta='',gotTx=false,gotMeta=false,ready=false;
+const stable=o=>JSON.stringify(o,Object.keys(o).sort()),clean=x=>{const c=JSON.parse(JSON.stringify(x));delete c.pic;delete c.u;delete c.del;return c},rest=()=>{const{tx,...m}=d;return JSON.stringify(m)},now=()=>firebase.firestore.FieldValue.serverTimestamp();
+const LAST='sync:'+user.uid,FULL='full:'+user.uid,num=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let known=new Map(),lastMeta='',gotTx=false,gotMeta=false,ready=false,stops=[];
 const state=t=>$('sync').textContent=t;
-const fail=e=>{state('Sync problem: '+(e.code||e.message));if(!ready){show('<p>Could not load your data ('+(e.code||'error')+'). Check the database rules in Firebase.</p><button>Sign out</button>');gate.querySelector('button').onclick=()=>auth.signOut()}};
+const fail=e=>{state('Sync problem: '+(e.code||e.message));if(!ready){show('<p>Could not load your data ('+(e.code||'error')+'). Check your internet and database rules.</p><button class="main" data-r>Try again</button><button data-o>Sign out</button>');gate.querySelector('[data-r]').onclick=()=>location.reload();gate.querySelector('[data-o]').onclick=()=>auth.signOut()}};
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
-window.cloudPush=()=>{if(!ready)return;const now=new Set();
-d.tx.forEach(x=>{const id=encodeURIComponent(x.id),c=clean(x),s=stable(c);now.add(id);if(known.get(id)!==s){known.set(id,s);col.doc(id).set(c).catch(fail)}});
-[...known.keys()].forEach(id=>{if(!now.has(id)){known.delete(id);col.doc(id).delete().catch(fail)}});
+const remember=()=>{known=new Map(d.tx.map(x=>[encodeURIComponent(x.id),stable(clean(x))]))};
+window.cloudPush=()=>{if(!ready)return;const seen=new Set();
+d.tx.forEach(x=>{const id=encodeURIComponent(x.id),c=clean(x),s=stable(c);seen.add(id);if(known.get(id)!==s){known.set(id,s);col.doc(id).set({...c,u:now()}).catch(fail)}});
+[...known.keys()].forEach(id=>{if(!seen.has(id)){known.delete(id);col.doc(id).set({del:true,u:now()}).catch(fail)}});
 const m=rest();if(m!==lastMeta){lastMeta=m;meta.set({json:m}).catch(fail)}};
-const begin=()=>{if(ready||!gotTx||!gotMeta)return;ready=true;due();local();render();cloudPush();open()};
-col.onSnapshot({includeMetadataChanges:true},snap=>{if(snap.empty&&snap.metadata.fromCache&&!gotTx){if(!navigator.onLine)show('<p>Connect to the internet to load your data.</p>');return}
-const pics=Object.fromEntries(d.tx.filter(x=>x.pic).map(x=>[x.id,x.pic]));known=new Map();
-d.tx=snap.docs.map(s=>{const x=s.data();known.set(s.id,stable(x));return pics[x.id]?{...x,pic:pics[x.id]}:x});
-gotTx=true;local();if(ready)render();begin();state(snap.metadata.hasPendingWrites?'Waiting to sync…':snap.metadata.fromCache?'Offline copy':'Synced')},fail);
-meta.onSnapshot({includeMetadataChanges:true},s=>{if(!s.exists&&s.metadata.fromCache&&!gotMeta)return;
+const consent=()=>{if(d.agreed)return open();let ok=false;try{ok=localStorage.getItem('agreed')==='1'}catch(e){}if(ok){d.agreed=iso(new Date());store();return open()}
+show('<h2>Privacy notice</h2><p>I agree: '+NOTICE+'</p><button class="main" data-y>I agree</button><button data-n>Sign out</button>');gate.querySelector('[data-y]').onclick=()=>{d.agreed=iso(new Date());store();open()};gate.querySelector('[data-n]').onclick=()=>auth.signOut()};
+const begin=()=>{if(ready||!gotTx||!gotMeta)return;ready=true;due();local();render();cloudPush();consent()};
+const fromDoc=s=>s.data({serverTimestamps:'estimate'});
+const newest=(docs,start)=>docs.reduce((m,s)=>{const u=fromDoc(s).u;return u&&!s.metadata.hasPendingWrites?Math.max(m,u.toMillis()):m},start);
+function apply(docs){let changed=false;const at=new Map(d.tx.map((x,n)=>[encodeURIComponent(x.id),n])),gone=new Set();
+docs.forEach(s=>{const x=fromDoc(s),n=at.get(s.id);if(x.del){known.delete(s.id);if(n!==undefined){gone.add(n);changed=true}return}
+const c=clean(x),v=stable(c);known.set(s.id,v);if(n===undefined){at.set(s.id,d.tx.push(c)-1);changed=true}else if(stable(clean(d.tx[n]))!==v){d.tx[n]=d.tx[n].pic?{...c,pic:d.tx[n].pic}:c;changed=true}});
+if(gone.size)d.tx=d.tx.filter((x,n)=>!gone.has(n));return changed}
+function listen(){stops.push(col.where('u','>',firebase.firestore.Timestamp.fromMillis(Math.max(0,num(LAST)-60000))).onSnapshot({includeMetadataChanges:true},snap=>{
+if(apply(snap.docChanges().filter(c=>c.type!=='removed').map(c=>c.doc))){local();if(ready)render()}
+if(!snap.metadata.fromCache)put(LAST,newest(snap.docs,num(LAST)));
+state(snap.metadata.hasPendingWrites?'Waiting to sync…':snap.metadata.fromCache?'Offline copy':'Synced')},fail))}
+async function loadTx(){
+if(!num(LAST)||Date.now()-num(FULL)>7*864e5){try{const snap=await col.get({source:'server'}),pics=Object.fromEntries(d.tx.filter(x=>x.pic).map(x=>[x.id,x.pic]));
+d.tx=snap.docs.map(fromDoc).filter(x=>!x.del).map(x=>{const c=clean(x);return pics[c.id]?{...c,pic:pics[c.id]}:c});put(LAST,newest(snap.docs,1));put(FULL,Date.now())}
+catch(e){if(!num(LAST)&&!d.tx.length)return fail(e)}}
+remember();gotTx=true;local();listen();begin()}
+loadTx();
+stops.push(meta.onSnapshot({includeMetadataChanges:true},s=>{if(!s.exists&&s.metadata.fromCache&&!gotMeta)return;
 if(s.exists){const j=s.data().json;if(j!==lastMeta){lastMeta=j;d={...JSON.parse(j),tx:d.tx};local();if(ready)render()}}
-gotMeta=true;begin()},fail);
+gotMeta=true;begin()},fail));
+$('delacc').onclick=()=>{const pass=user.providerData[0].providerId==='password';
+show('<h2>Delete account</h2><p>This permanently deletes your account and all synced records. It cannot be undone. Save a backup first if you need one, and sign out on your other devices.</p>'+(pass?'<input id="dpw" type="password" placeholder="Your password" aria-label="Your password">':'<p>Google will ask you to confirm your account.</p>')+'<input id="dok" autocapitalize="characters" placeholder="Type DELETE" aria-label="Type DELETE"><button class="main" data-y>Delete my account</button><button data-n>Cancel</button><small id="derr" role="status"></small>');
+const q=s=>gate.querySelector(s),say=t=>q('#derr').textContent=t;q('[data-n]').onclick=open;
+q('[data-y]').onclick=async()=>{if(q('#dok').value.trim().toUpperCase()!=='DELETE')return say('Type DELETE to confirm.');const btn=q('[data-y]');btn.disabled=true;say('Please wait…');
+try{if(pass)await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,q('#dpw').value));else await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){btn.disabled=false;return say(why(e))}
+deleting=true;ready=false;stops.forEach(s=>s());
+try{const all=(await col.get({source:'server'})).docs;for(let i=0;i<all.length;i+=400){const batch=db.batch();all.slice(i,i+400).forEach(s=>batch.delete(s.ref));await batch.commit()}
+await meta.delete();await user.delete();
+for(const k of [KEY,LAST,FULL,'uid','agreed','pin','backedUp'])localStorage.removeItem(k);
+try{await db.terminate();await db.clearPersistence()}catch(e){}
+show('<p>Your account and records were deleted.</p><button class="main">OK</button>');q('button').onclick=()=>location.reload()}
+catch(e){show('<p>Deletion did not finish ('+(e.code||'error')+'). Try again.</p><button class="main">OK</button>');q('button').onclick=()=>location.reload()}}};
 const name=user.email&&user.email.endsWith(DOMAIN)?user.email.replace(DOMAIN,''):user.email;
 $('who').textContent='Signed in as '+name;
 $('signout').onclick=()=>auth.signOut();
