@@ -98,6 +98,12 @@ section.shut>:not(h2){display:none!important}section.shut>h2{margin:0}.tog{curso
 .wheel{width:min(240px,80vw);aspect-ratio:1;border-radius:50%;margin:auto;touch-action:none;background:radial-gradient(closest-side,#fff,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .preview{height:40px;border-radius:8px;border:1px solid var(--line)}
 .cover.gate{z-index:25;overflow:auto;grid-template-columns:min(320px,100%);place-content:safe center}
+button.fab.main{position:fixed;right:14px;bottom:calc(68px + env(safe-area-inset-bottom,0px));width:56px;height:56px;min-height:56px;padding:0;border-radius:50%!important;font-size:2rem;z-index:20;box-shadow:0 6px 18px #0005}
+.toast{position:fixed;left:12px;right:82px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:22;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;background:var(--ink);color:var(--card)}.toast button{width:auto;background:var(--card);color:var(--ink)}
+.two>*{min-width:0}[data-c] button{width:auto}
+.guide{z-index:24;grid-template-columns:min(320px,100%);text-align:center}
+main{padding-bottom:140px!important}
+@media print{.fab,.toast{display:none!important}}
 </style></head><body><main>
 <h1>Money Ledger</h1>
 <div class="two" style="margin-top:10px"><input type="month" id="month" aria-label="Month"><select id="cur" aria-label="Currency"><option>$</option><option>₹</option><option>€</option><option>£</option><option>Rs </option><option>৳</option><option>₦</option></select></div>
@@ -138,7 +144,7 @@ section.shut>:not(h2){display:none!important}section.shut>h2{margin:0}.tog{curso
 <label>Text size<select id="t_s"><option value="16px">Normal</option><option value="14px">Small</option><option value="18px">Large</option></select></label>
 </div><p><button id="t_x">Reset theme</button></p></section>
 <section><h2>Backup and export</h2><div class="two"><button id="bk">Show backup</button><button id="csv">Show CSV</button></div><p><textarea id="box" rows="4" placeholder="Copy from here, or paste a backup to restore" aria-label="Backup text"></textarea></p><p><input id="bpw" type="password" placeholder="Backup password (8+ characters)" aria-label="Backup password"></p><div class="two"><button id="enc">Encrypted backup</button><button id="dec">Decrypt pasted</button></div><p><button id="res">Restore backup</button></p><p><button id="merge" class="main">Add pasted entries (keeps records)</button></p><small>Receipt photos stay on this device. Keep a backup.</small></section>
-<section><h2>Account</h2><p id="who">Sign-in works on your github.io website.</p><p><small id="sync" role="status"></small></p><p><button id="bring" hidden>Add entries saved on this device</button></p><button id="signout">Sign out</button><p><button id="delacc">Delete my account</button></p></section>
+<section><h2>Account</h2><p id="who">Sign-in works on your github.io website.</p><p><small id="sync" role="status"></small></p><p><button id="bring" hidden>Add entries saved on this device</button></p><div id="rec" hidden><p><small>Add an email so you can reset a forgotten password. After you open the link we send, sign in with the email instead of your username.</small></p><input id="remail" type="email" placeholder="Your email" aria-label="Recovery email"><input id="rpass" type="password" placeholder="Current password" aria-label="Current password"><p><button id="radd">Add recovery email</button></p><small id="rmsg" role="status"></small></div><p><button id="tour">Show guide</button></p><button id="signout">Sign out</button><p><button id="delacc">Delete my account</button></p></section>
 <section><h2>Recent entries</h2><div id="recent"></div><p><button id="seeall">See all entries</button></p></section>
 </main><nav></nav><script>
 function buildReport(o){
@@ -303,7 +309,7 @@ edit=null;pic='';$('pic').value='';$('ftitle').textContent='Add an entry';$('amt
 $('list').onclick=ev=>{const b=ev.target.dataset;
 if(b.p){const v=cover('<img alt="Receipt"><button>Close</button>');v.querySelector('img').src=d.tx.find(t=>t.id===b.p).pic;v.querySelector('button').onclick=()=>v.remove()}
 if(b.e){pic='';$('pic').value='';const x=d.tx.find(t=>t.id===b.e);edit=x.id;fill(x.type,x.cat);['type','amt','cat','date','note'].forEach(k=>$(k).value=x[k]);$('acc').value=x.acc||'cash';$('rep').value='1';$('ftitle').textContent='Edit entry';show(0)}
-if(b.d){if(armed===b.d){d.tx=d.tx.filter(t=>t.id!==b.d);if(edit===b.d){edit=null;$('ftitle').textContent='Add an entry'}armed=null;store()}else{armed=b.d;render()}}};
+if(b.d){if(armed===b.d){const lost=d.tx.find(t=>t.id===b.d);d.tx=d.tx.filter(t=>t.id!==b.d);undo(lost);if(edit===b.d){edit=null;$('ftitle').textContent='Add an entry'}armed=null;store()}else{armed=b.d;render()}}};
 $('setb').onclick=()=>{const n=$('bcat').value.trim(),v=+$('bamt').value;if(!n)return;if(v>0)d.bud[n]=v;else delete d.bud[n];$('bcat').value=$('bamt').value='';store()};
 $('cur').onchange=()=>{d.cur=$('cur').value;store()};
 $('month').onchange=$('q').oninput=()=>{if(!$('month').value)$('month').value=iso(new Date()).slice(0,7);render()};
@@ -400,14 +406,29 @@ if(getPin()){const v=cover('<b style="text-align:center">Enter PIN</b><div id="d
 let typed='';for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){const b=document.createElement('button');b.textContent=k;b.style.minHeight='60px';if(!k)b.style.visibility='hidden';v.querySelector('#pad').append(b);b.onclick=()=>{const pin=getPin(),msg=v.querySelector('small');typed=k==='⌫'?typed.slice(0,-1):typed+k;msg.textContent='';if(typed===pin){v.remove();main.inert=nv.inert=false;return}if(typed.length>=pin.length){typed='';msg.textContent='Wrong PIN. Try again.'}v.querySelector('#dots').textContent='●'.repeat(typed.length)}}}
 $('date').value=iso(new Date());$('month').value=$('date').value.slice(0,7);render();
 
+function undo(x){if(!x)return;document.querySelector('.toast')?.remove();const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML='<span>Entry deleted</span><button>Undo</button>';document.body.append(t);const owner=KEY;const timer=setTimeout(()=>t.remove(),8000);t.querySelector('button').onclick=()=>{clearTimeout(timer);t.remove();if(owner===KEY&&!d.tx.some(e=>e.id===x.id)){d.tx.push(x);store()}}}
+function guide(again){try{if(!again&&localStorage.getItem('guided'))return}catch(e){}if(document.querySelector('.cover,.sheet:not([hidden])'))return;
+const steps=[['Welcome','Your balance is at the top of Home. Add your income and expenses below it.'],['Quick add','Tap the round + button on any screen to record an expense in seconds.'],['The menu','Entries to search or delete, Money for accounts and bills, Budget, Reports for PDF, Goals and Settings.'],['Stay safe','Deleted by mistake? Tap Undo. Keep a backup from Settings now and then.']];let n=0;
+const g=cover('');g.classList.add('guide');const draw=()=>{g.innerHTML=`<h2>${steps[n][0]}</h2><p>${steps[n][1]}</p><small>${n+1} of ${steps.length}</small><button class="main">${n<steps.length-1?'Next':'Start'}</button><button>Skip</button>`;const[next,skip]=g.querySelectorAll('button');const end=()=>{try{localStorage.setItem('guided','1')}catch(e){}g.remove()};skip.onclick=end;next.onclick=()=>{if(++n<steps.length)draw();else end()}};draw()}
+const fab=document.createElement('button');fab.className='fab main';fab.textContent='+';fab.setAttribute('aria-label','Quick add');nav.before(fab);
+fab.onclick=()=>{const v=document.createElement('div');v.className='sheet';let type='out',cat='';
+v.innerHTML='<button data-x>&#8592; Back</button><h2 style="margin:12px 0">Quick add</h2><div class="two"><button data-k="out">Expense</button><button data-k="in">Income</button></div><p><input data-a inputmode="decimal" placeholder="Amount" aria-label="Amount" style="font-size:2rem"></p><div data-c style="display:flex;flex-wrap:wrap;gap:8px"></div><p><select data-acc aria-label="Account"><option value="cash">Cash</option><option value="bank">Bank</option><option value="wallet">Mobile wallet</option></select></p><p><input data-n placeholder="Note (optional)" aria-label="Note"></p><button class="main" data-s>Save for today</button><p><small data-m role="status"></small></p>';
+document.body.append(v);const q=s=>v.querySelector(s);
+const draw=()=>{ensure();const all=d.lists[type].length?d.lists[type]:['Other'],recent=[...d.tx].reverse().filter(x=>x.type===type&&all.includes(x.cat)).map(x=>x.cat),list=[...new Set([...recent,...all])];if(!list.includes(cat))cat=list[0];
+v.querySelectorAll('[data-k]').forEach(b=>b.className=b.dataset.k===type?'main':'');q('[data-c]').innerHTML=list.map(n=>`<button data-cat="${esc(n)}" class="${n===cat?'main':''}" aria-pressed="${n===cat}">${dot(n)}${esc(n)}</button>`).join('')};
+v.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if('x' in b.dataset)v.remove();else if(b.dataset.k){type=b.dataset.k;draw()}else if(b.dataset.cat!==undefined){cat=b.dataset.cat;draw()}else if('s' in b.dataset){const amt=calc(q('[data-a]').value);if(!(amt>0)){q('[data-m]').textContent='Enter an amount above 0.';return}d.tx.push({type,amt,date:iso(new Date()),cat,note:q('[data-n]').value.trim(),acc:q('[data-acc]').value,id:Date.now()+'-q'});v.remove();store()}};
+draw();q('[data-a]').focus()};
+$('tour').onclick=()=>guide(true);
+if(!location.hostname.endsWith('github.io'))guide();
+if('serviceWorker' in navigator&&window.isSecureContext&&!location.hostname.endsWith('claude.ai'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 (function(){
 if(!location.hostname.endsWith('github.io'))return;
 const CFG={apiKey:"AIzaSyCifpqaQZXMlfe-0ewge_JasL6vnYbBtpU",authDomain:"het-surani.firebaseapp.com",projectId:"het-surani",storageBucket:"het-surani.firebasestorage.app",messagingSenderId:"925206055562",appId:"1:925206055562:web:13314dba910205b6387b73"};
-const NOTICE='my synced records (entries, notes, budgets, goals, debts and names I type) are stored online, and the owner of this app can view them. Passwords are not visible to the owner, receipt photos stay on my device, and I can delete my account at any time.';
+const NOTICE='my synced records (entries, notes, budgets, goals, debts and names I type) are stored online, and the owner of this app can view them. Passwords are not visible to the owner, receipt photos stay on my device, any email I use to sign in is visible to the owner, and I can delete my account at any time.';
 const agreed=()=>{try{localStorage.setItem('agreed','1')}catch(e){}};
 const DOMAIN='@users.moneyledger.app',main=document.querySelector('main'),nv=document.querySelector('nav');
 let gate=cover('<p>Loading…</p>');gate.classList.add('gate');main.inert=nv.inert=true;
-const open=()=>{gate.remove();main.inert=nv.inert=!!document.querySelector('.cover:not(.gate)')};
+const open=()=>{gate.remove();main.inert=nv.inert=!!document.querySelector('.cover:not(.gate)');guide()};
 const show=html=>{gate.innerHTML=html;main.inert=nv.inert=true;if(!gate.isConnected)document.body.append(gate)};
 const load=n=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/12.19.0/firebase-${n}-compat.js`;s.onload=ok;s.onerror=no;document.head.append(s)});
 const setUid=v=>{try{v?localStorage.setItem('uid',v):localStorage.removeItem('uid')}catch(e){}};
@@ -415,18 +436,19 @@ load('app').then(()=>Promise.all([load('auth'),load('firestore')])).then(start).
 function start(){
 firebase.initializeApp(CFG);const auth=firebase.auth(),db=firebase.firestore();
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
-const why=e=>({'auth/email-already-in-use':'That username is taken.','auth/invalid-credential':'Wrong username or password.','auth/wrong-password':'Wrong username or password.','auth/user-not-found':'Wrong username or password.','auth/weak-password':'Password needs 6 or more characters.','auth/popup-blocked':'Allow pop-ups, then try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn on this sign-in method in Firebase.','auth/network-request-failed':'No internet connection.','auth/too-many-requests':'Too many tries. Wait and try again.'}[e.code]||'Sign-in failed ('+(e.code||'error')+').');
+const why=e=>({'auth/email-already-in-use':'That username or email is already used.','auth/invalid-email':'Enter a valid email.','auth/invalid-credential':'Wrong username or password.','auth/wrong-password':'Wrong username or password.','auth/user-not-found':'Wrong username or password.','auth/weak-password':'Password needs 6 or more characters.','auth/popup-blocked':'Allow pop-ups, then try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn on this sign-in method in Firebase.','auth/network-request-failed':'No internet connection.','auth/too-many-requests':'Too many tries. Wait and try again.'}[e.code]||'Sign-in failed ('+(e.code||'error')+').');
 let busy=false,deleting=false;
 function form(up){
-show(`<h2 style="text-align:center">Money Ledger</h2><div class="two"><button data-tab="up" class="${up?'main':''}">Sign up</button><button data-tab="in" class="${up?'':'main'}">Sign in</button></div><input id="au" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"><input id="ap" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password" aria-label="Password">${up?'<input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">':''}${up?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:.85rem"><input id="agree" type="checkbox" style="width:22px;min-height:22px;flex:none"><span>I agree: '+NOTICE+'</span></label>':''}<button class="main" data-go>${up?'Create account':'Sign in'}</button><div style="text-align:center">OR</div><button data-g>${up?'Sign up':'Sign in'} with Google</button><small id="ae" role="status">${up?'A forgotten password cannot be reset for username accounts.':''}</small>`);
+show(`<h2 style="text-align:center">Money Ledger</h2><div class="two"><button data-tab="up" class="${up?'main':''}">Sign up</button><button data-tab="in" class="${up?'':'main'}">Sign in</button></div><input id="au" autocomplete="username" autocapitalize="none" placeholder="Username or email" aria-label="Username or email"><input id="ap" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password" aria-label="Password">${up?'<input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">':''}${up?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:.85rem"><input id="agree" type="checkbox" style="width:22px;min-height:22px;flex:none"><span>I agree: '+NOTICE+'</span></label>':''}<button class="main" data-go>${up?'Create account':'Sign in'}</button><div style="text-align:center">OR</div><button data-g>${up?'Sign up':'Sign in'} with Google</button><small id="ae" role="status">${up?'Use your email if you want to reset a forgotten password. A username alone cannot be reset.':''}</small>${up?'':'<button data-f>Forgot password?</button>'}`);
 const q=s=>gate.querySelector(s),say=t=>q('#ae').textContent=t;
+if(!up)q('[data-f]').onclick=()=>{const m=q('#au').value.trim().toLowerCase();if(!m.includes('@')||m.endsWith(DOMAIN))return say('Type your email above. Accounts with only a username cannot be reset.');auth.sendPasswordResetEmail(m).then(()=>say('If that email has an account, a reset link was sent. Check spam too.')).catch(e=>say(why(e)))};
 q('[data-tab=up]').onclick=()=>form(true);q('[data-tab=in]').onclick=()=>form(false);
-q('[data-go]').onclick=()=>{const name=q('#au').value.trim().toLowerCase(),pw=q('#ap').value;
-if(!/^[a-z0-9_]{3,20}$/.test(name))return say('Username: 3 to 20 letters, numbers or _ (no spaces).');
+q('[data-go]').onclick=()=>{const name=q('#au').value.trim().toLowerCase(),pw=q('#ap').value,isMail=name.includes('@'),login=isMail?name:name+DOMAIN;
+if(isMail?!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(name)||name.endsWith(DOMAIN):!/^[a-z0-9_]{3,20}$/.test(name))return say(isMail?'Enter a valid email.':'Username: 3 to 20 letters, numbers or _ (no spaces).');
 if(pw.length<6)return say('Password needs 6 or more characters.');
 if(up&&pw!==q('#ap2').value)return say('Passwords do not match.');
 if(up&&!q('#agree').checked)return say('Tick “I agree” to create an account.');if(up)agreed();
-say('Please wait…');(up?auth.createUserWithEmailAndPassword(name+DOMAIN,pw):auth.signInWithEmailAndPassword(name+DOMAIN,pw)).catch(e=>say(why(e)))};
+say('Please wait…');(up?auth.createUserWithEmailAndPassword(login,pw):auth.signInWithEmailAndPassword(login,pw)).catch(e=>say(why(e)))};
 q('[data-g]').onclick=()=>{if(up){if(!q('#agree').checked)return say('Tick “I agree” first.');agreed()}const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(g).catch(e=>say(why(e)))};
 gate.querySelectorAll('input').forEach(i=>i.onkeydown=ev=>{if(ev.key==='Enter')q('[data-go]').click()})}
 auth.onAuthStateChanged(user=>{
@@ -485,6 +507,9 @@ catch(e){show('<p>Deletion did not finish ('+(e.code||'error')+'). Try again.</p
 const name=user.email&&user.email.endsWith(DOMAIN)?user.email.replace(DOMAIN,''):user.email;
 $('who').textContent='Signed in as '+name;
 $('signout').onclick=()=>auth.signOut();
+$('rec').hidden=!(user.email&&user.email.endsWith(DOMAIN));
+$('radd').onclick=async()=>{const mail=$('remail').value.trim().toLowerCase(),say=t=>$('rmsg').textContent=t;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)||mail.endsWith(DOMAIN))return say('Enter a valid email.');
+try{await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,$('rpass').value));await user.verifyBeforeUpdateEmail(mail);$('rpass').value='';say('Link sent. Open it, then sign in with that email.')}catch(e){say(why(e))}};
 let guest=null;try{guest=JSON.parse(localStorage.getItem('ledger'))}catch(e){}
 $('bring').hidden=!(guest&&guest.tx&&guest.tx.length);
 $('bring').onclick=()=>{const b=$('bring');if(b.textContent!=='Confirm: add to this account'){b.textContent='Confirm: add to this account';return}
